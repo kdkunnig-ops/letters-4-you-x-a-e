@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/sunflower.svg">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<title>Letters for You</title>
+</head>
+<body>
+<main>
+<header><img src="assets/sunflower.svg" alt=""><h1>Letters for You</h1></header>
+<div id="list" class="message" aria-live="polite">Opening the letters…</div>
+</main>
+<script src="assets/letter.js"></script>
+<script>
+let data,letters=[];
+const box=document.getElementById("list");
+function show(){
+  let i=letters.findIndex(l=>"#"+l.id===location.hash);if(i<0)i=0;
+  const l=letters[i];
+  box.className="";box.textContent="";
+  box.append(el("p",i?"From the archive":"Latest letter","message"),renderLetter(l));
+
+  const nav=el("nav","","nav");nav.setAttribute("aria-label","Letters");
+  [["Previous letter",i+1],["Next letter",i-1]].forEach(([name,j])=>{
+    const b=el("button",name);b.disabled=!letters[j];b.onclick=()=>location.hash=letters[j].id;nav.append(b);
+  });
+
+  const reply=el("section","","sheet"),label=el("label","Your reply"),t=el("textarea"),b=el("button","Send reply by email");
+  const key="reply:"+l.id;
+  t.placeholder="Write your reply…";
+  try{t.value=localStorage.getItem(key)||""}catch(e){}
+  t.oninput=()=>{try{localStorage.setItem(key,t.value)}catch(e){}};
+  b.onclick=()=>{
+    if(!t.value.trim()){t.focus();return}
+    location.href="mailto:"+(data.replyEmail||"")+"?subject="+encodeURIComponent("Reply: "+l.title)+"&body="+encodeURIComponent(t.value);
+  };
+  label.append(t);reply.append(label,b);
+
+  const arc=el("nav","","sheet archive");arc.append(el("h2","Archive"));
+  let month="";
+  letters.forEach((x,n)=>{
+    const d=stamp(x),m=d?ph(d,{month:"long",year:"numeric"}):"Earlier letters";
+    if(m!==month)arc.append(el("h3",month=m));
+    const a=el("a",x.title);a.href="#"+x.id;if(n===i)a.setAttribute("aria-current","page");
+    a.append(el("span",d?when(d):x.date));arc.append(a);
+  });
+  box.append(nav,reply,arc);
+}
+async function load(){
+  try{
+    const r=await fetch("letters.json?"+Date.now(),{cache:"no-store"});
+    if(r.status===404){box.textContent="No letters yet.";return}
+    if(!r.ok)throw 0;
+    data=await r.json();
+    const time=l=>+(stamp(l)||new Date(l.date)||0)||0;
+    letters=[...data.letters].sort((a,b)=>time(b)-time(a));
+    if(!letters.length){box.textContent="No letters yet.";return}
+    show();
+    onhashchange=()=>{show();scrollTo(0,0)};
+  }catch(e){box.textContent="The letters could not be opened. Please refresh."}
+}
+load();
+</script>
+</body>
+</html>
