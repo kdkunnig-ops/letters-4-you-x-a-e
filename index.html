@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Letters</title>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital@0;1&family=IM+Fell+English&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>Letters for You</h1>
+<div id="list">Opening the letters…</div>
+</main>
+<script>
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+async function load(){
+  const box=document.getElementById("list");
+  try{
+    const r=await fetch("letters.json?"+Date.now(),{cache:"no-store"});
+    if(r.status===404){box.textContent="No letters yet.";return}
+    if(!r.ok)throw 0;
+    const data=await r.json();
+    box.textContent=data.letters.length?"":"No letters yet.";
+    data.letters.forEach(l=>{
+      const a=el("article","","sheet");
+      a.append(el("h2",l.title),el("p",l.date,"date"),el("div",l.body,"text"));
+      (l.images||[]).forEach(src=>{const i=el("img");i.src=src;i.alt="Picture sent with "+l.title;a.append(i)});
+      const t=el("textarea");t.setAttribute("aria-label","Your reply to "+l.title);t.placeholder="Write your reply…";
+      const b=el("button","Send reply by email");
+      b.onclick=()=>{
+        if(!t.value.trim()){t.focus();return}
+        location.href="mailto:"+(data.replyEmail||"")+"?subject="+encodeURIComponent("Reply: "+l.title)+"&body="+encodeURIComponent(t.value);
+      };
+      a.append(t,b);box.append(a);
+    });
+  }catch(e){box.textContent="The letters could not be opened. Please refresh."}
+}
+load();
+</script>
+</body>
+</html>

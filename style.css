@@ -1,0 +1,15 @@
+:root{--blue:#1f3566;--gold:#f2c14e;--paper:#fffaf0;--sky:#dce6f7}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(var(--sky),#fcefc7) fixed;color:var(--blue);font:1.15rem/1.6 'EB Garamond',Georgia,serif}
+main{max-width:640px;margin:0 auto;padding:24px 16px}
+h1,h2{font-family:'IM Fell English',Georgia,serif;font-weight:400;line-height:1.2;text-align:center}
+h1{font-size:2.4rem}
+.sheet{background:var(--paper);border:1px solid var(--gold);outline:4px double var(--gold);outline-offset:4px;padding:20px;margin:0 0 32px}
+.text{white-space:pre-wrap;overflow-wrap:anywhere}
+.date{text-align:center;font-style:italic;margin-top:-12px}
+img{display:block;max-width:100%;margin:16px auto;border:6px solid #fff;box-shadow:0 0 0 1px var(--gold)}
+label{display:block;margin-top:12px}
+input,textarea,select{width:100%;font:inherit;color:var(--blue);background:#fff;border:1px solid var(--blue);border-radius:3px;padding:8px}
+textarea{min-height:180px}
+button{font:inherit;background:var(--blue);color:var(--gold);border:0;border-radius:3px;padding:8px 20px;margin-top:16px;cursor:pointer}
+button:disabled{opacity:.6}

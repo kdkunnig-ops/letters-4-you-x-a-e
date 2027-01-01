@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Writing Desk</title>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital@0;1&family=IM+Fell+English&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>Writing Desk</h1>
+<section class="sheet">
+<label>GitHub username<input id="owner" value="kdkunnig-ops"></label>
+<label>Repository name<input id="repo"></label>
+<label>Branch<input id="branch" value="main"></label>
+<label>Fine-grained token<input id="token" type="password" autocomplete="off"></label>
+<button id="connect">Connect and load letters</button>
+</section>
+<section class="sheet">
+<label>Letter<select id="pick"><option value="">New letter</option></select></label>
+<label>Title<input id="title"></label>
+<label>Your letter<textarea id="body"></textarea></label>
+<label>Add images<input id="files" type="file" accept="image/*" multiple></label>
+<label>Reply email (anyone can see this)<input id="email" type="email"></label>
+<button id="publish" disabled>Publish letter</button>
+<button id="remove" disabled>Delete letter</button>
+<p id="status" role="status"></p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let data={replyEmail:"",letters:[]};
+["owner","repo","branch"].forEach(k=>{try{$(k).value=localStorage.getItem(k)||$(k).value}catch(e){}});
+const say=m=>$("status").textContent=m;
+const url=p=>`https://api.github.com/repos/${$("owner").value.trim()}/${$("repo").value.trim()}/contents/${p}`;
+const headers=()=>({Authorization:"Bearer "+$("token").value.trim(),Accept:"application/vnd.github+json"});
+const b64=bytes=>{let s="";bytes.forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
+async function get(){
+  const r=await fetch(url("letters.json")+"?ref="+encodeURIComponent($("branch").value)+"&t="+Date.now(),{headers:headers(),cache:"no-store"});
+  if(r.status===404)return{sha:undefined,json:{replyEmail:"",letters:[]}};
+  if(!r.ok)throw Error("GitHub error "+r.status+". Check the token and repository.");
+  const f=await r.json();
+  return{sha:f.sha,json:JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(f.content.replace(/\n/g,"")),c=>c.charCodeAt(0))))};
+}
+async function put(path,content,sha){
+  const r=await fetch(url(path),{method:"PUT",headers:headers(),body:JSON.stringify({message:"Update "+path,content,sha,branch:$("branch").value})});
+  if(!r.ok)throw Error("GitHub error "+r.status+": "+(await r.json()).message);
+}
+function list(){
+  $("pick").length=1;
+  data.letters.forEach(l=>$("pick").add(new Option(l.date+": "+l.title,l.id)));
+  $("email").value=data.replyEmail||"";
+}
+function fill(){
+  const l=data.letters.find(x=>x.id===$("pick").value);
+  $("title").value=l?l.title:"";$("body").value=l?l.body:"";$("files").value="";
+  $("remove").disabled=!l;
+}
+$("pick").onchange=fill;
+async function shrink(file){
+  const img=await createImageBitmap(file),k=Math.min(1,1400/Math.max(img.width,img.height));
+  const c=document.createElement("canvas");c.width=img.width*k;c.height=img.height*k;
+  const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+  return c.toDataURL("image/jpeg",.85).split(",")[1];
+}
+async function run(work,done){
+  $("publish").disabled=$("connect").disabled=$("remove").disabled=true;say("Working…");
+  try{await work();say(done);$("publish").disabled=false}
+  catch(e){say(e.message)}
+  $("connect").disabled=false;$("remove").disabled=!$("pick").value;
+}
+$("connect").onclick=()=>run(async()=>{
+  data=(await get()).json;list();fill();
+  ["owner","repo","branch"].forEach(k=>{try{localStorage.setItem(k,$(k).value)}catch(e){}});
+},"Connected.");
+async function save(change){
+  const now=await get();change(now.json);
+  await put("letters.json",b64(new TextEncoder().encode(JSON.stringify(now.json,null,2))),now.sha);
+  data=now.json;list();$("pick").value="";fill();
+}
+$("publish").onclick=()=>{
+  const title=$("title").value.trim(),body=$("body").value.trim(),id=$("pick").value||String(Date.now());
+  if(!title||!body){say("Add a title and your letter first.");return}
+  run(async()=>{
+    const images=[];let n=0;
+    for(const f of $("files").files){
+      const path=`images/${Date.now()}-${n++}.jpg`;
+      await put(path,await shrink(f));images.push(path);
+    }
+    await save(d=>{
+      d.replyEmail=$("email").value.trim();
+      const old=d.letters.find(l=>l.id===id);
+      if(old){old.title=title;old.body=body;old.images=(old.images||[]).concat(images)}
+      else d.letters.unshift({id,title,body,images,date:new Date().toLocaleDateString("en-PH",{dateStyle:"long"})});
+    });
+  },"Published. The reader page updates in a minute or two.");
+};
+$("remove").onclick=()=>{
+  const id=$("pick").value;
+  if($("remove").dataset.sure!==id){$("remove").dataset.sure=id;say("Press Delete again to confirm.");return}
+  run(()=>save(d=>d.letters=d.letters.filter(l=>l.id!==id)),"Letter deleted.");
+};
+</script>
+</body>
+</html>
