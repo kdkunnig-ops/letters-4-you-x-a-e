@@ -27,7 +27,7 @@ async function load(){
       const a=el("article","","sheet");
       a.append(el("h2",l.title),el("p",l.date,"date"),el("div",l.body,"text"));
       (l.images||[]).forEach(src=>{const i=el("img");i.src=src;i.alt="Picture sent with "+l.title;a.append(i)});
-      const t=el("textarea");t.setAttribute("aria-label","Your reply to "+l.title);t.placeholder="Write your reply…";
+      const t=el("textarea");t.setAttribute("aria-label","Your reply to "+l.title);t.placeholder="do you have something to say or reply? 🥺";
       const b=el("button","Send reply by email");
       b.onclick=()=>{
         if(!t.value.trim()){t.focus();return}
