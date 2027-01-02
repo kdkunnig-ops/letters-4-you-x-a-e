@@ -63,3 +63,6 @@ blockquote{margin:20px auto;padding:0 24px;font-style:italic;border-left:3px sol
 hr{border:0;border-top:1px solid var(--gold);width:50%;margin:28px auto}
 fieldset{margin:14px 0 0;border:1px solid var(--gold);border-radius:8px}
 fieldset button{margin-right:8px}img.small{max-height:120px}
+.notice{display:flex;align-items:center;gap:14px;text-decoration:none;margin-bottom:14px}
+.notice img{width:48px;height:48px;flex:none;padding:8px;border-radius:50%;background:#6f4e18}
+#alert>button{display:block;margin:0 auto 24px}

@@ -6,16 +6,18 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="assets/sunflower.svg">
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3.1">
 <title>Letters for You</title>
 </head>
 <body>
 <main>
 <header><img src="assets/sunflower.svg" alt=""><h1>Letters for You</h1></header>
+<div id="alert" aria-live="polite"></div>
 <div id="list" class="message" aria-live="polite">Opening the letters…</div>
 </main>
-<script src="assets/letter.js"></script>
-<script src="assets/envelope.js"></script>
+<script src="assets/letter.js?v=3.1"></script>
+<script src="assets/envelope.js?v=3.1"></script>
+<script src="assets/notify.js?v=3.1"></script>
 <script>
 let data,letters=[];
 const box=document.getElementById("list");
@@ -23,6 +25,7 @@ const seen=id=>{try{const v=localStorage.getItem("opened:"+id);return v?when(new
 const mark=id=>{try{localStorage.setItem("opened:"+id,new Date().toISOString())}catch(e){}};
 let opening=false;
 function archive(){
+  announce(letters);
   box.className="";box.replaceChildren(...letters.map(l=>{
     const d=stamp(l),card=el("section","","card"),env=el("div","","env"),seal=el("img","","seal"),note=el("div","","sheet note"),b=el("button","Open letter");
     seal.src=`assets/${sealOf(l)}.svg`;seal.alt=sealOf(l)+" seal";env.append(seal);
@@ -40,7 +43,7 @@ function archive(){
 function show(){
   const i=letters.findIndex(l=>"#"+l.id===location.hash);
   if(i<0){archive();return}
-  const l=letters[i];mark(l.id);
+  const l=letters[i];mark(l.id);announce(letters);
   box.className="";box.textContent="";
   const back=el("button","Return to archive");back.onclick=()=>location.hash="";
   box.append(back,renderLetter(l));
@@ -63,18 +66,32 @@ function show(){
 
   box.append(nav,reply);
 }
+const time=l=>+(stamp(l)||new Date(l.date)||0)||0;
+const newest=d=>[...d.letters].sort((a,b)=>time(b)-time(a));
+const read=async()=>fetch("letters.json?"+Date.now(),{cache:"no-store"});
+// Looks for new letters while the page is open.
+async function refresh(){
+  try{
+    const r=await read();if(!r.ok)return;
+    const next=await r.json();
+    if(JSON.stringify(next)===JSON.stringify(data)){announce(letters);return}
+    data=next;letters=newest(data);
+    if(!letters.some(l=>"#"+l.id===location.hash))show();else announce(letters);
+  }catch(e){console.warn(e)}
+}
 async function load(){
   try{
-    const r=await fetch("letters.json?"+Date.now(),{cache:"no-store"});
+    const r=await read();
     if(r.status===404){box.textContent="No letters yet.";return}
     if(!r.ok)throw 0;
     data=await r.json();
-    const time=l=>+(stamp(l)||new Date(l.date)||0)||0;
-    letters=[...data.letters].sort((a,b)=>time(b)-time(a));
+    letters=newest(data);
+    setInterval(refresh,60000);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
     if(!letters.length){box.textContent="No letters yet.";return}
     show();
     onhashchange=()=>{show();scrollTo(0,0)};
-  }catch(e){box.textContent="The letters could not be opened. Please refresh."}
+  }catch(e){console.error(e);box.textContent="The letters could not be opened. Please refresh."}
 }
 load();
 </script>
