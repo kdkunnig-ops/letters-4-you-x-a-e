@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/sunflower.svg">
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<title>Letters for You</title>
+</head>
+<body>
+<main>
+<header><img src="assets/sunflower.svg" alt=""><h1>Letters for You</h1></header>
+<div id="list" class="message" aria-live="polite">Opening the letters…</div>
+</main>
+<script src="assets/letter.js"></script>
+<script src="assets/envelope.js"></script>
+<script>
+let data,letters=[];
+const box=document.getElementById("list");
+const seen=id=>{try{const v=localStorage.getItem("opened:"+id);return v?when(new Date(v)):"Not yet"}catch(e){return "Not yet"}};
+const mark=id=>{try{localStorage.setItem("opened:"+id,new Date().toISOString())}catch(e){}};
+let opening=false;
+function archive(){
+  box.className="";box.replaceChildren(...letters.map(l=>{
+    const d=stamp(l),card=el("section","","card"),env=el("div","","env"),seal=el("img","","seal"),note=el("div","","sheet note"),b=el("button","Open letter");
+    seal.src=`assets/${sealOf(l)}.svg`;seal.alt=sealOf(l)+" seal";env.append(seal);
+    note.append(el("h2",l.title),el("p",d?when(d):l.date,"date"));
+    if(l.previewNote)note.append(el("p",l.previewNote));
+    note.append(b);
+    b.onclick=async()=>{
+      if(opening)return;opening=true;b.disabled=true;
+      try{await openEnvelope(sealOf(l))}catch(e){}
+      opening=false;location.hash=l.id;
+    };
+    card.append(env,note,el("small","Last opened on this device: "+seen(l.id)));return card;
+  }));
+}
+function show(){
+  const i=letters.findIndex(l=>"#"+l.id===location.hash);
+  if(i<0){archive();return}
+  const l=letters[i];mark(l.id);
+  box.className="";box.textContent="";
+  const back=el("button","Return to archive");back.onclick=()=>location.hash="";
+  box.append(back,renderLetter(l));
+
+  const nav=el("nav","","nav");nav.setAttribute("aria-label","Letters");
+  [["Previous letter",i+1],["Next letter",i-1]].forEach(([name,j])=>{
+    const b=el("button",name);b.disabled=!letters[j];b.onclick=()=>location.hash=letters[j].id;nav.append(b);
+  });
+
+  const reply=el("section","","sheet"),label=el("label","Your reply"),t=el("textarea"),b=el("button","Send reply by email");
+  const key="reply:"+l.id;
+  t.placeholder="Write your reply…";
+  try{t.value=localStorage.getItem(key)||""}catch(e){}
+  t.oninput=()=>{try{localStorage.setItem(key,t.value)}catch(e){}};
+  b.onclick=()=>{
+    if(!t.value.trim()){t.focus();return}
+    location.href="mailto:"+(data.replyEmail||"")+"?subject="+encodeURIComponent("Reply: "+l.title)+"&body="+encodeURIComponent(t.value);
+  };
+  label.append(t);reply.append(label,b);
+
+  box.append(nav,reply);
+}
+async function load(){
+  try{
+    const r=await fetch("letters.json?"+Date.now(),{cache:"no-store"});
+    if(r.status===404){box.textContent="No letters yet.";return}
+    if(!r.ok)throw 0;
+    data=await r.json();
+    const time=l=>+(stamp(l)||new Date(l.date)||0)||0;
+    letters=[...data.letters].sort((a,b)=>time(b)-time(a));
+    if(!letters.length){box.textContent="No letters yet.";return}
+    show();
+    onhashchange=()=>{show();scrollTo(0,0)};
+  }catch(e){box.textContent="The letters could not be opened. Please refresh."}
+}
+load();
+</script>
+</body>
+</html>
